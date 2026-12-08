@@ -1,4 +1,6 @@
 :root {
+  color-scheme: dark;
+
   --bg-backdrop: #111113;
   --bg-panel: #18181b;
   --bg-surface: #1e1e22;
@@ -167,4 +169,25 @@ button {
 .field-input:focus,
 .field-textarea:focus {
   border-color: var(--accent);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
 }
