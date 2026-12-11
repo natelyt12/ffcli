@@ -1104,6 +1104,35 @@ fn restart_app(app: AppHandle) {
     app.restart();
 }
 
+fn presets_file_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
+    Ok(dir.join("presets.json"))
+}
+
+#[tauri::command]
+fn load_presets(app: AppHandle) -> Result<Option<String>, String> {
+    let path = presets_file_path(&app)?;
+    if !path.exists() {
+        return Ok(None);
+    }
+    let content =
+        fs::read_to_string(&path).map_err(|e| format!("Failed to read presets: {}", e))?;
+    Ok(Some(content))
+}
+
+#[tauri::command]
+fn save_presets(app: AppHandle, data: String) -> Result<(), String> {
+    let path = presets_file_path(&app)?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Failed to create app data dir: {}", e))?;
+    }
+    fs::write(&path, data).map_err(|e| format!("Failed to save presets: {}", e))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1145,7 +1174,9 @@ pub fn run() {
             run_ffmpeg_job,
             interrupt_ffmpeg_job,
             confirm_app_exit,
-            restart_app
+            restart_app,
+            load_presets,
+            save_presets
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

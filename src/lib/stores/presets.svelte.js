@@ -1,3 +1,5 @@
+import { invoke } from "@tauri-apps/api/core";
+
 const AUDIO_EXTS = new Set(["mp3", "wav", "flac", "aac", "ogg", "opus", "m4a", "wma"]);
 const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp", "gif", "bmp", "tiff", "avif"]);
 
@@ -64,37 +66,97 @@ export function parsePresetJson(rawInput) {
   }
 }
 
+const DEFAULT_PRESETS = [
+  {
+    id: "p1",
+    name: "Universal H.264 (Play Anywhere)",
+    ext: ".mp4",
+    args: "-c:v libx264 -profile:v high -level 4.1 -pix_fmt yuv420p -crf 20 -preset medium -movflags +faststart -c:a aac -b:a 192k -ac 2",
+    scope: "Video",
+  },
+  {
+    id: "p2",
+    name: "Compact HEVC (Max Compression)",
+    ext: ".mp4",
+    args: "-c:v libx265 -crf 24 -preset slow -tag:v hvc1 -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 192k",
+    scope: "Video",
+  },
+  {
+    id: "p3",
+    name: "Extract MP3 (VBR)",
+    ext: ".mp3",
+    args: "-vn -c:a libmp3lame -q:a 2",
+    scope: "Audio",
+  },
+  {
+    id: "p4",
+    name: "Compress to JPG (Q85)",
+    ext: ".jpg",
+    args: "-q:v 4 -pix_fmt yuvj420p",
+    scope: "Image",
+  },
+];
+
+function parseStoredPresets(raw) {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) return null;
+    const valid = parsed
+      .filter(
+        (item) =>
+          item &&
+          typeof item === "object" &&
+          String(item.name ?? "").trim() &&
+          String(item.ext ?? "").trim() &&
+          String(item.args ?? "").trim()
+      )
+      .map((item, idx) => {
+        const ext = normalizeExt(String(item.ext));
+        return {
+          id: String(item.id || `p${Date.now()}-${idx}`),
+          name: String(item.name).trim(),
+          ext,
+          args: String(item.args).trim(),
+          scope: inferScope(ext),
+        };
+      });
+    return valid.length > 0 ? valid : null;
+  } catch {
+    return null;
+  }
+}
+
 class PresetsStore {
-  items = $state([
-    {
-      id: "p1",
-      name: "Universal H.264 (Play Anywhere)",
-      ext: ".mp4",
-      args: "-c:v libx264 -profile:v high -level 4.1 -pix_fmt yuv420p -crf 20 -preset medium -movflags +faststart -c:a aac -b:a 192k -ac 2",
-      scope: "Video",
-    },
-    {
-      id: "p2",
-      name: "Compact HEVC (Max Compression)",
-      ext: ".mp4",
-      args: "-c:v libx265 -crf 24 -preset slow -tag:v hvc1 -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 192k",
-      scope: "Video",
-    },
-    {
-      id: "p3",
-      name: "Extract MP3 (VBR)",
-      ext: ".mp3",
-      args: "-vn -c:a libmp3lame -q:a 2",
-      scope: "Audio",
-    },
-    {
-      id: "p4",
-      name: "Compress to JPG (Q85)",
-      ext: ".jpg",
-      args: "-q:v 4 -pix_fmt yuvj420p",
-      scope: "Image",
-    },
-  ]);
+  items = $state(DEFAULT_PRESETS);
+
+  constructor() {
+    void this.init();
+  }
+
+  async init() {
+    try {
+      const raw = await invoke("load_presets");
+      const loaded = parseStoredPresets(raw);
+      if (loaded) {
+        this.items = loaded;
+        return;
+      }
+      await this.#save();
+    } catch {
+      // ignore in browser preview without Tauri runtime
+    }
+  }
+
+  async #save() {
+    try {
+      await invoke("save_presets", {
+        data: JSON.stringify(this.items, null, 2),
+      });
+    } catch {
+      // ignore in browser preview without Tauri runtime
+    }
+  }
 
   addPreset({ name, ext, args }) {
     const id = `p${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -107,6 +169,7 @@ class PresetsStore {
       args: String(args).trim(),
     };
     this.items = [...this.items, next];
+    void this.#save();
     return next;
   }
 
@@ -123,6 +186,7 @@ class PresetsStore {
           }
         : item
     );
+    void this.#save();
   }
 
   duplicatePreset(id) {
