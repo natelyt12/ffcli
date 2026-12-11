@@ -55,6 +55,10 @@
   let loadedLimit = $state(BATCH_SIZE);
   let batchTotal = $state(0);
   let batchDone = $state(0);
+  let batchVisible = $state(false);
+  let batchFading = $state(false);
+  let batchFadeTimer = null;
+  let batchHideTimer = null;
   let scanGen = 0;
   let inFlight = new Set();
   let tableRowsEl = $state(null);
@@ -68,6 +72,34 @@
   const batchPercent = $derived(
     batchTotal > 0 ? Math.min(100, Math.round((batchDone / batchTotal) * 100)) : 0
   );
+
+  function clearBatchTimers() {
+    if (batchFadeTimer) {
+      clearTimeout(batchFadeTimer);
+      batchFadeTimer = null;
+    }
+    if (batchHideTimer) {
+      clearTimeout(batchHideTimer);
+      batchHideTimer = null;
+    }
+  }
+
+  $effect(() => {
+    if (batchTotal > 0 && batchDone < batchTotal) {
+      clearBatchTimers();
+      batchVisible = true;
+      batchFading = false;
+    } else if (batchTotal > 0 && batchDone >= batchTotal && batchVisible && !batchFading) {
+      clearBatchTimers();
+      batchFadeTimer = setTimeout(() => {
+        batchFading = true;
+        batchHideTimer = setTimeout(() => {
+          batchVisible = false;
+          batchFading = false;
+        }, 320);
+      }, 120);
+    }
+  });
 
   function mediaIcon(type) {
     if (type === "video") return FilmStrip;
@@ -159,8 +191,11 @@
     const gen = ++scanGen;
     loadingDir = true;
     dirError = "";
+    clearBatchTimers();
     batchTotal = 0;
     batchDone = 0;
+    batchVisible = false;
+    batchFading = false;
     loadedLimit = BATCH_SIZE;
     probeMap = {};
     thumbMap = {};
@@ -595,8 +630,12 @@
           {/if}
         </button>
       {/each}
-      {#if batchTotal > 0 && batchDone < batchTotal}
-        <div class="batch-progress" style:width={`${batchPercent}%`}></div>
+      {#if batchVisible}
+        <div
+          class="batch-progress"
+          class:fading={batchFading}
+          style:width={`${batchPercent}%`}
+        ></div>
       {/if}
     </div>
     <div
@@ -625,7 +664,7 @@
             class:locked={isLocked}
             class:fresh={isFresh}
             class:flash={Boolean(flashingMap[file.id])}
-            title={isLocked ? "Queued or processing" : isFresh ? "Newly created output" : undefined}
+            title={isLocked ? tr("Queued or processing", "Đang chờ hoặc đang xử lý") : isFresh ? tr("Newly created output", "File vừa tạo") : undefined}
             onmousedown={(e) => handleRowMouseDown(e, file, idx)}
             onmouseenter={() => handleRowHover(file)}
             role="button"
@@ -862,9 +901,14 @@
     bottom: -1px;
     height: 2px;
     background: var(--accent);
-    transition: width 120ms linear;
+    opacity: 1;
+    transition: width 120ms linear, opacity 300ms ease-out;
     pointer-events: none;
     z-index: 2;
+  }
+
+  .batch-progress.fading {
+    opacity: 0;
   }
 
   .th-btn {

@@ -15,6 +15,7 @@
   import { presetsStore } from "$lib/stores/presets.svelte.js";
   import { queueStore } from "$lib/stores/queue.svelte.js";
   import { settingsStore, tr } from "$lib/stores/settings.svelte.js";
+  import { updaterStore } from "$lib/stores/updater.svelte.js";
 
   let jsonPopupMode = $state(null);
   let importText = $state("");
@@ -251,6 +252,60 @@
       </div>
     </div>
   </div>
+
+  <div class="settings-section">
+    <div class="section-title">
+      <DownloadSimple size={13} />
+      <span>{tr("UPDATES", "CẬP NHẬT")}</span>
+    </div>
+    <div class="setting-row">
+      <div class="setting-info">
+        <span class="setting-name">
+          {tr("Application Version", "Phiên bản ứng dụng")}
+          <span class="count-tag mono">v0.2.0</span>
+        </span>
+        <span class="setting-desc">
+          {#if updaterStore.error}
+            <span class="err-msg">{updaterStore.error}</span>
+          {:else if updaterStore.statusMsg === "up-to-date"}
+            <span class="ok-msg">{tr("You are on the latest version.", "Bạn đang dùng phiên bản mới nhất.")}</span>
+          {:else if updaterStore.available}
+            <span class="ok-msg">
+              {tr(`Update v${updaterStore.available.version} available`, `Có bản cập nhật v${updaterStore.available.version}`)}
+            </span>
+          {:else}
+            {tr("Check GitHub Releases for OTA updates", "Kiểm tra bản cập nhật OTA từ GitHub Releases")}
+          {/if}
+        </span>
+      </div>
+      <div class="control-group">
+        {#if updaterStore.available}
+          <button
+            type="button"
+            class="action-btn"
+            onclick={() => (updaterStore.popupOpen = true)}
+          >
+            <DownloadSimple size={13} />
+            <span>{tr("Install Update", "Cài đặt cập nhật")}</span>
+          </button>
+        {:else}
+          <button
+            type="button"
+            class="action-btn"
+            disabled={updaterStore.checking}
+            onclick={() => updaterStore.checkForUpdates({ silent: false })}
+          >
+            <ArrowCounterClockwise size={13} />
+            <span>
+              {updaterStore.checking
+                ? tr("Checking...", "Đang kiểm tra...")
+                : tr("Check for Updates", "Kiểm tra cập nhật")}
+            </span>
+          </button>
+        {/if}
+      </div>
+    </div>
+  </div>
 </div>
 
 <Popup
@@ -388,6 +443,10 @@
 
   .ok-msg {
     color: var(--success);
+  }
+
+  .err-msg {
+    color: var(--danger);
   }
 
   .control-group {

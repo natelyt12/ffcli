@@ -92,6 +92,9 @@ class QueueStore {
       job.status = "interrupted";
       job.speed = "-";
       job.eta = "-";
+      if (this.isRunning && this.runningCount === 0 && this.pendingCount === 0) {
+        this.isRunning = false;
+      }
       return;
     }
     if (job.status === "running") {
@@ -107,6 +110,7 @@ class QueueStore {
       job.progress = 0;
       job.speed = "-";
       job.eta = "-";
+      job.outputPath = "";
       job.error = "";
       if (this.isRunning) {
         this.pump();

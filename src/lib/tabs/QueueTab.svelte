@@ -75,19 +75,19 @@
           <div class="q-status mono tabular">
             {#if job.status === "running"}
               <SpinnerGap size={13} class="icon-accent spin" />
-              <span>RUNNING ({job.progress}%)</span>
+              <span>{tr(`RUNNING (${job.progress}%)`, `ĐANG CHẠY (${job.progress}%)`)}</span>
             {:else if job.status === "completed"}
               <CheckCircle size={13} weight="fill" class="icon-ok" />
-              <span>DONE</span>
+              <span>{tr("DONE", "XONG")}</span>
             {:else if job.status === "interrupted"}
               <Prohibit size={13} class="icon-warn" />
-              <span>INTERRUPTED</span>
+              <span>{tr("INTERRUPTED", "ĐÃ DỪNG")}</span>
             {:else if job.status === "failed"}
               <WarningCircle size={13} weight="fill" class="icon-err" />
-              <span class="err-text">FAILED</span>
+              <span class="err-text">{tr("FAILED", "LỖI")}</span>
             {:else}
               <Clock size={13} class="muted" />
-              <span>PENDING</span>
+              <span>{tr("PENDING", "CHỜ")}</span>
             {/if}
           </div>
           <div class="q-speed mono tabular">{job.speed}</div>
@@ -96,7 +96,7 @@
             {#if job.status === "running" || job.status === "pending"}
               <button
                 class="row-btn warn"
-                title="Interrupt"
+                title={tr("Interrupt", "Dừng")}
                 onclick={() => queueStore.interruptJob(job.id)}
               >
                 <Stop size={13} weight="fill" />
@@ -105,7 +105,7 @@
               {#if job.status === "failed" || job.status === "interrupted"}
                 <button
                   class="row-btn"
-                  title="Retry"
+                  title={tr("Retry", "Thử lại")}
                   onclick={() => queueStore.retryJob(job.id)}
                 >
                   <ArrowClockwise size={13} />
@@ -113,7 +113,7 @@
               {/if}
               <button
                 class="row-btn"
-                title="Remove"
+                title={tr("Remove", "Xóa")}
                 onclick={() => queueStore.removeJob(job.id)}
               >
                 <X size={13} />

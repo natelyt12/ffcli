@@ -2,7 +2,7 @@ use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use chrono::{DateTime, Local};
 use serde::Serialize;
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Instant, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 #[cfg(target_os = "windows")]
@@ -23,12 +23,29 @@ struct ProbeCache(Mutex<HashMap<String, MediaProbe>>);
 struct ThumbCache(Mutex<HashMap<String, Option<String>>>);
 
 struct ActiveJobHandle {
-    pid: u32,
+    pid: Option<u32>,
     cancelled: Arc<AtomicBool>,
+    output_path: Option<String>,
 }
 
 #[derive(Default)]
 struct ActiveJobs(Mutex<HashMap<String, ActiveJobHandle>>);
+
+#[derive(Default)]
+struct AppClosing(AtomicBool);
+
+struct ActiveJobGuard<'a> {
+    jobs: &'a ActiveJobs,
+    job_id: String,
+}
+
+impl Drop for ActiveJobGuard<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut guard) = self.jobs.0.lock() {
+            guard.remove(&self.job_id);
+        }
+    }
+}
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -739,6 +756,7 @@ fn resolve_output_path(
     output_dir: &str,
     ext: &str,
     override_existing: bool,
+    reserved_paths: &HashSet<String>,
 ) -> Result<PathBuf, String> {
     let input = Path::new(input_path);
     let stem = input
@@ -759,14 +777,16 @@ fn resolve_output_path(
         candidate = out_dir.join(format!("{}_output.{}", base_name, final_ext));
     }
 
-    if override_existing || !candidate.exists() {
+    let candidate_norm = normalize_path(candidate.clone());
+    if override_existing || (!candidate.exists() && !reserved_paths.contains(&candidate_norm)) {
         return Ok(candidate);
     }
 
     let mut idx = 1usize;
     loop {
         let numbered = out_dir.join(format!("{} ({}).{}", base_name, idx, final_ext));
-        if numbered != input && !numbered.exists() {
+        let numbered_norm = normalize_path(numbered.clone());
+        if numbered != input && !numbered.exists() && !reserved_paths.contains(&numbered_norm) {
             return Ok(numbered);
         }
         idx += 1;
@@ -827,23 +847,20 @@ fn kill_process_pid(pid: u32) {
 
 #[tauri::command]
 fn interrupt_ffmpeg_job(active_jobs: State<'_, ActiveJobs>, job_id: String) -> bool {
-    let pid_opt = if let Ok(guard) = active_jobs.0.lock() {
+    let mut found = false;
+    let mut pid_opt = None;
+    if let Ok(guard) = active_jobs.0.lock() {
         if let Some(handle) = guard.get(&job_id) {
             handle.cancelled.store(true, Ordering::SeqCst);
-            Some(handle.pid)
-        } else {
-            None
+            pid_opt = handle.pid;
+            found = true;
         }
-    } else {
-        None
-    };
+    }
 
     if let Some(pid) = pid_opt {
         kill_process_pid(pid);
-        true
-    } else {
-        false
     }
+    found
 }
 
 #[tauri::command]
@@ -859,9 +876,46 @@ async fn run_ffmpeg_job(
 ) -> Result<QueueJobResult, String> {
     let jobs_arc = active_jobs.inner();
     let mut cmd_args = shell_split(&args)?;
-    let out_path = resolve_output_path(&input_path, &output_dir, &ext, override_existing)?;
+    let cancelled = Arc::new(AtomicBool::new(false));
+
+    let out_path = {
+        let mut guard = jobs_arc
+            .0
+            .lock()
+            .map_err(|_| "Failed to lock active jobs".to_string())?;
+        let reserved: HashSet<String> = guard
+            .values()
+            .filter_map(|h| h.output_path.clone())
+            .collect();
+        let resolved =
+            resolve_output_path(&input_path, &output_dir, &ext, override_existing, &reserved)?;
+        let resolved_str = normalize_path(resolved.clone());
+        guard.insert(
+            job_id.clone(),
+            ActiveJobHandle {
+                pid: None,
+                cancelled: Arc::clone(&cancelled),
+                output_path: Some(resolved_str),
+            },
+        );
+        resolved
+    };
+    let _job_guard = ActiveJobGuard {
+        jobs: jobs_arc,
+        job_id: job_id.clone(),
+    };
+
     let out_path_str = normalize_path(out_path.clone());
     let total_secs = probe_duration_secs(&input_path);
+
+    if cancelled.load(Ordering::SeqCst) {
+        return Ok(QueueJobResult {
+            status: "interrupted".to_string(),
+            output_path: out_path_str,
+            entry: None,
+            error: None,
+        });
+    }
 
     let mut full_args = vec!["-y".to_string(), "-i".to_string(), input_path.clone()];
     full_args.append(&mut cmd_args);
@@ -873,8 +927,6 @@ async fn run_ffmpeg_job(
         "error".to_string(),
         out_path_str.clone(),
     ]);
-
-    let cancelled = Arc::new(AtomicBool::new(false));
 
     let mut cmd = Command::new("ffmpeg");
     cmd.args(&full_args)
@@ -888,15 +940,13 @@ async fn run_ffmpeg_job(
         .map_err(|e| format!("Failed to launch ffmpeg: {}", e))?;
 
     let pid = child.id();
-    let job_id_cleanup = job_id.clone();
     if let Ok(mut guard) = jobs_arc.0.lock() {
-        guard.insert(
-            job_id.clone(),
-            ActiveJobHandle {
-                pid,
-                cancelled: Arc::clone(&cancelled),
-            },
-        );
+        if let Some(handle) = guard.get_mut(&job_id) {
+            handle.pid = Some(pid);
+        }
+    }
+    if cancelled.load(Ordering::SeqCst) {
+        kill_process_pid(pid);
     }
 
     let stdout = child.stdout.take();
@@ -1011,11 +1061,47 @@ async fn run_ffmpeg_job(
     .await
     .map_err(|e| format!("Task join error: {}", e));
 
-    if let Ok(mut guard) = jobs_arc.0.lock() {
-        guard.remove(&job_id_cleanup);
+    res
+}
+
+fn cleanup_all_active_jobs(active_jobs: &ActiveJobs) {
+    let mut to_kill = Vec::new();
+    let mut to_remove = Vec::new();
+
+    if let Ok(guard) = active_jobs.0.lock() {
+        for handle in guard.values() {
+            handle.cancelled.store(true, Ordering::SeqCst);
+            if let Some(pid) = handle.pid {
+                to_kill.push(pid);
+            }
+            if let Some(path) = &handle.output_path {
+                to_remove.push(path.clone());
+            }
+        }
     }
 
-    res
+    for pid in to_kill {
+        kill_process_pid(pid);
+    }
+    for path in to_remove {
+        let _ = fs::remove_file(path);
+    }
+}
+
+#[tauri::command]
+fn confirm_app_exit(
+    app: AppHandle,
+    active_jobs: State<'_, ActiveJobs>,
+    closing: State<'_, AppClosing>,
+) {
+    closing.0.store(true, Ordering::SeqCst);
+    cleanup_all_active_jobs(&active_jobs);
+    app.exit(0);
+}
+
+#[tauri::command]
+fn restart_app(app: AppHandle) {
+    app.restart();
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -1024,8 +1110,28 @@ pub fn run() {
         .manage(ProbeCache::default())
         .manage(ThumbCache::default())
         .manage(ActiveJobs::default())
+        .manage(AppClosing::default())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let closing = window.state::<AppClosing>();
+                if closing.0.load(Ordering::SeqCst) {
+                    return;
+                }
+                let has_active = window
+                    .state::<ActiveJobs>()
+                    .0
+                    .lock()
+                    .map(|g| !g.is_empty())
+                    .unwrap_or(false);
+                if has_active {
+                    api.prevent_close();
+                    let _ = window.emit("app-close-requested", ());
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             get_initial_dir,
             scan_directory,
@@ -1037,8 +1143,15 @@ pub fn run() {
             get_audio_waveform,
             cut_media,
             run_ffmpeg_job,
-            interrupt_ffmpeg_job
+            interrupt_ffmpeg_job,
+            confirm_app_exit,
+            restart_app
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app_handle, event| {
+            if let tauri::RunEvent::Exit = event {
+                cleanup_all_active_jobs(&app_handle.state::<ActiveJobs>());
+            }
+        });
 }
