@@ -229,7 +229,7 @@
     color: var(--text-muted);
     background: var(--bg-surface);
     border-bottom: 1px solid var(--border);
-    transition: background-color 500ms ease-out, color 500ms ease-out;
+    transition: background-color 300ms ease-out, color 300ms ease-out;
   }
 
   .group-toggle:hover {
@@ -258,7 +258,7 @@
     border-bottom: 1px solid var(--border);
     border-left: 2px solid transparent;
     text-align: left;
-    transition: background-color 500ms ease-out, color 500ms ease-out;
+    transition: background-color 300ms ease-out, color 300ms ease-out;
   }
 
   .preset-row:hover {

@@ -22,6 +22,7 @@ class SettingsStore {
   zoom = $state(clamp(Number(this.#saved.zoom) || 100, 70, 150));
   ambientBackdrop = $state(this.#saved.ambientBackdrop ?? true);
   lang = $state(this.#saved.lang === "vi" ? "vi" : "en");
+  theme = $state(this.#saved.theme === "light" ? "light" : "dark");
   ambientThumb = $state("");
 
   #persist() {
@@ -34,10 +35,23 @@ class SettingsStore {
           zoom: this.zoom,
           ambientBackdrop: this.ambientBackdrop,
           lang: this.lang,
+          theme: this.theme,
         })
       );
     } catch {
       // ignore storage quota errors
+    }
+  }
+
+  setTheme(nextTheme) {
+    this.theme = nextTheme === "light" ? "light" : "dark";
+    this.#persist();
+    this.applyTheme();
+  }
+
+  applyTheme() {
+    if (typeof document !== "undefined") {
+      document.documentElement.dataset.theme = this.theme;
     }
   }
 

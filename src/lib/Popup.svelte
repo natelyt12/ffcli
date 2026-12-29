@@ -63,7 +63,7 @@
     position: fixed;
     inset: 0;
     z-index: 100;
-    background: rgba(0, 0, 0, 0.65);
+    background: var(--bg-overlay);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -104,7 +104,7 @@
     justify-content: center;
     color: var(--text-secondary);
     border-left: 1px solid var(--border);
-    transition: background-color 500ms ease-out, color 500ms ease-out;
+    transition: background-color 300ms ease-out, color 300ms ease-out;
   }
 
   .close-btn:hover {

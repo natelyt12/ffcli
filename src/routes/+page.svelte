@@ -39,6 +39,7 @@
   }
 
   onMount(() => {
+    settingsStore.applyTheme();
     void settingsStore.applyZoom();
     void verifyFfmpeg();
     void updaterStore.checkForUpdates({ silent: true });
@@ -257,7 +258,7 @@
     margin: 0 auto;
     display: flex;
     gap: 0;
-    background: rgba(22, 22, 26, 0.88);
+    background: var(--bg-shell);
     border-left: 1px solid var(--border);
     border-right: 1px solid var(--border);
   }
@@ -312,7 +313,7 @@
     text-align: left;
     color: var(--text-secondary);
     border-left: 2px solid transparent;
-    transition: background-color 500ms ease-out, color 500ms ease-out;
+    transition: background-color 300ms ease-out, color 300ms ease-out;
   }
 
   .nav-left {
@@ -377,7 +378,7 @@
   }
 
   .btn.danger {
-    background: rgba(239, 68, 68, 0.14);
+    background: var(--danger-muted);
     color: var(--danger);
   }
 

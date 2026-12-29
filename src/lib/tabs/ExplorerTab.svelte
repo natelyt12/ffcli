@@ -846,7 +846,7 @@
     font-weight: 400;
     color: var(--text-muted);
     border-right: 1px solid var(--border);
-    transition: background-color 500ms ease-out, color 500ms ease-out;
+    transition: background-color 300ms ease-out, color 300ms ease-out;
   }
 
   .filter-tab:last-child {
@@ -919,7 +919,7 @@
     gap: 5px;
     text-align: left;
     color: var(--text-muted);
-    transition: background-color 500ms ease-out, color 500ms ease-out;
+    transition: background-color 300ms ease-out, color 300ms ease-out;
   }
 
   .th-btn:hover {
@@ -957,7 +957,7 @@
     cursor: pointer;
     -webkit-user-select: none;
     user-select: none;
-    transition: background-color 500ms ease-out, color 500ms ease-out;
+    transition: background-color 300ms ease-out, color 300ms ease-out;
   }
 
   .table-row:hover {
@@ -971,13 +971,13 @@
   }
 
   .table-row.selected:hover {
-    background: rgba(59, 130, 246, 0.22);
+    background: var(--accent-hover);
     transition-duration: 0s;
   }
 
   .table-row.locked {
     background: rgba(245, 158, 11, 0.14);
-    border-left-color: #f59e0b;
+    border-left-color: var(--warning-strong);
     cursor: not-allowed;
   }
 
@@ -993,7 +993,7 @@
 
   @keyframes row-loaded-flash {
     0% {
-      background-color: #2f2f36;
+      background-color: var(--flash-bg);
     }
     100% {
       background-color: transparent;
@@ -1002,7 +1002,7 @@
 
   @keyframes row-selected-flash {
     0% {
-      background-color: rgba(59, 130, 246, 0.34);
+      background-color: var(--accent-flash);
     }
     100% {
       background-color: var(--accent-muted);
@@ -1122,7 +1122,7 @@
     font-weight: 500;
     color: var(--text-secondary);
     border-right: 1px solid var(--border);
-    transition: background-color 500ms ease-out, color 500ms ease-out;
+    transition: background-color 300ms ease-out, color 300ms ease-out;
   }
 
   .inspector-btn:last-child {
@@ -1161,7 +1161,7 @@
     font-weight: 500;
     line-height: 1;
     color: var(--text-primary);
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--bg-kbd);
     border: 0;
     border-radius: 3px !important;
   }

@@ -2,11 +2,18 @@
   color-scheme: dark;
 
   --bg-backdrop: #111113;
+  --bg-shell: rgba(22, 22, 26, 0.88);
   --bg-panel: #18181b;
   --bg-surface: #1e1e22;
   --bg-hover: #26262b;
   --bg-active: #2c2c32;
   --bg-input: #131316;
+  --bg-overlay: rgba(0, 0, 0, 0.65);
+  --bg-stage: #0b0b0d;
+  --bg-waveform: #111114;
+  --bg-wave-badge: rgba(22, 22, 26, 0.85);
+  --bg-kbd: rgba(255, 255, 255, 0.12);
+  --flash-bg: #2f2f36;
 
   --border: #2b2b30;
   --border-strong: #3a3a42;
@@ -17,12 +24,51 @@
 
   --accent: #3b82f6;
   --accent-muted: rgba(59, 130, 246, 0.14);
+  --accent-hover: rgba(59, 130, 246, 0.22);
+  --accent-flash: rgba(59, 130, 246, 0.34);
   --success: #22c55e;
   --warning: #eab308;
+  --warning-strong: #f59e0b;
   --danger: #ef4444;
+  --danger-muted: rgba(239, 68, 68, 0.14);
 
   --font-sans: "Open Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-backdrop: #e9e9ee;
+  --bg-shell: rgba(250, 250, 252, 0.92);
+  --bg-panel: #f4f4f6;
+  --bg-surface: #ffffff;
+  --bg-hover: #eaecef;
+  --bg-active: #e2e5ea;
+  --bg-input: #ffffff;
+  --bg-overlay: rgba(15, 23, 42, 0.4);
+  --bg-stage: #e4e4e8;
+  --bg-waveform: #f4f4f7;
+  --bg-wave-badge: rgba(255, 255, 255, 0.88);
+  --bg-kbd: rgba(0, 0, 0, 0.07);
+  --flash-bg: #dbe3f0;
+
+  --border: #d8d8df;
+  --border-strong: #c2c2cc;
+
+  --text-primary: #18181b;
+  --text-secondary: #4a4a55;
+  --text-muted: #6e6e78;
+
+  --accent: #2563eb;
+  --accent-muted: rgba(37, 99, 235, 0.12);
+  --accent-hover: rgba(37, 99, 235, 0.18);
+  --accent-flash: rgba(37, 99, 235, 0.28);
+  --success: #16a34a;
+  --warning: #ca8a04;
+  --warning-strong: #d97706;
+  --danger: #dc2626;
+  --danger-muted: rgba(220, 38, 38, 0.12);
 }
 
 *,
@@ -124,7 +170,7 @@ button {
   color: var(--text-secondary);
   font-size: 12px;
   font-weight: 500;
-  transition: background-color 500ms ease-out, color 500ms ease-out;
+  transition: background-color 300ms ease-out, color 300ms ease-out;
 }
 
 .btn:hover:not(:disabled) {

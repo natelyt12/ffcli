@@ -31,10 +31,16 @@
       <Trash size={14} />
       <span>{tr("Clear Finished", "Xóa đã xong")}</span>
     </button>
+    {#if queueStore.activeCount > 0}
+      <button class="btn danger" onclick={() => queueStore.cancelAll()}>
+        <Prohibit size={14} />
+        <span>{tr("Cancel All", "Hủy tất cả")}</span>
+      </button>
+    {/if}
     {#if queueStore.isRunning}
-      <button class="btn danger" onclick={() => queueStore.stopAll()}>
+      <button class="btn" onclick={() => queueStore.stopAll()}>
         <Stop size={14} weight="fill" />
-        <span>{tr("Interrupt All", "Dừng tất cả")}</span>
+        <span>{tr("Pause", "Tạm dừng")}</span>
       </button>
     {:else}
       <button
@@ -146,7 +152,7 @@
   }
 
   .btn.danger {
-    background: rgba(239, 68, 68, 0.14);
+    background: var(--danger-muted);
     color: var(--danger);
   }
 
@@ -190,7 +196,7 @@
     position: relative;
     height: 36px;
     background: var(--bg-panel);
-    transition: background-color 500ms ease-out, color 500ms ease-out;
+    transition: background-color 300ms ease-out, color 300ms ease-out;
   }
 
   .queue-row:hover {
@@ -242,7 +248,7 @@
     color: var(--text-muted);
     border: 1px solid var(--border);
     background: var(--bg-surface);
-    transition: background-color 500ms ease-out, color 500ms ease-out;
+    transition: background-color 300ms ease-out, color 300ms ease-out;
   }
 
   .row-btn:hover {
@@ -283,7 +289,7 @@
   }
 
   :global(.icon-warn) {
-    color: #f59e0b;
+    color: var(--warning-strong);
   }
 
   :global(.icon-err),

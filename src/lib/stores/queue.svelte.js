@@ -85,6 +85,23 @@ class QueueStore {
     );
   }
 
+  async cancelAll() {
+    this.isRunning = false;
+    const running = this.jobs.filter((j) => j.status === "running");
+    for (const job of this.jobs) {
+      if (job.status === "pending") {
+        job.status = "interrupted";
+        job.speed = "-";
+        job.eta = "-";
+      }
+    }
+    await Promise.all(
+      running.map((job) =>
+        invoke("interrupt_ffmpeg_job", { jobId: job.id }).catch(() => false)
+      )
+    );
+  }
+
   async interruptJob(jobId) {
     const job = this.jobs.find((j) => j.id === jobId);
     if (!job) return;

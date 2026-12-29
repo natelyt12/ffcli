@@ -1,5 +1,6 @@
 <script>
   import { onMount } from "svelte";
+  import { settingsStore } from "$lib/stores/settings.svelte.js";
 
   let { active = false } = $props();
   let canvasEl = $state(null);
@@ -53,11 +54,12 @@
           Math.sin(t * 0.42 - i * 0.08) * 4;
         const x = baseX + stagger;
 
+        const isLight = settingsStore.theme === "light";
         const isAccent = ((i % 5) + 5) % 5 === 0;
-        const waveAlpha = 0.03 + 0.035 * (0.5 + 0.5 * Math.sin(phase));
+        const waveAlpha = (isLight ? 0.045 : 0.03) + (isLight ? 0.05 : 0.035) * (0.5 + 0.5 * Math.sin(phase));
         ctx.strokeStyle = isAccent
-          ? `rgba(59, 130, 246, ${(active ? 0.22 : 0.12) + waveAlpha * 0.5})`
-          : `rgba(228, 228, 231, ${waveAlpha})`;
+          ? `rgba(${isLight ? "37, 99, 235" : "59, 130, 246"}, ${(active ? 0.22 : 0.12) + waveAlpha * 0.5})`
+          : `rgba(${isLight ? "24, 24, 27" : "228, 228, 231"}, ${waveAlpha})`;
 
         ctx.beginPath();
         ctx.moveTo(x, height + 2);

@@ -770,6 +770,10 @@ fn resolve_output_path(
     let out_dir = Path::new(output_dir);
     fs::create_dir_all(out_dir).map_err(|e| format!("Failed to create output folder: {}", e))?;
 
+    if override_existing {
+        return Ok(out_dir.join(format!("{}.{}", stem, final_ext)));
+    }
+
     let base_name = format!("{}_output", stem);
     let mut candidate = out_dir.join(format!("{}.{}", base_name, final_ext));
 
@@ -778,7 +782,7 @@ fn resolve_output_path(
     }
 
     let candidate_norm = normalize_path(candidate.clone());
-    if override_existing || (!candidate.exists() && !reserved_paths.contains(&candidate_norm)) {
+    if !candidate.exists() && !reserved_paths.contains(&candidate_norm) {
         return Ok(candidate);
     }
 
@@ -878,7 +882,7 @@ async fn run_ffmpeg_job(
     let mut cmd_args = shell_split(&args)?;
     let cancelled = Arc::new(AtomicBool::new(false));
 
-    let out_path = {
+    let (target_path, work_path, same_as_input) = {
         let mut guard = jobs_arc
             .0
             .lock()
@@ -889,29 +893,52 @@ async fn run_ffmpeg_job(
             .collect();
         let resolved =
             resolve_output_path(&input_path, &output_dir, &ext, override_existing, &reserved)?;
-        let resolved_str = normalize_path(resolved.clone());
+        let input_norm = normalize_path(PathBuf::from(&input_path));
+        let resolved_norm = normalize_path(resolved.clone());
+        let in_place = resolved_norm.eq_ignore_ascii_case(&input_norm);
+        let work = if in_place {
+            let parent = resolved
+                .parent()
+                .map(|p| p.to_path_buf())
+                .unwrap_or_else(|| PathBuf::from(&output_dir));
+            let stem = resolved
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .filter(|s| !s.is_empty())
+                .unwrap_or("media");
+            let final_ext = resolved
+                .extension()
+                .and_then(|s| s.to_str())
+                .filter(|s| !s.is_empty())
+                .unwrap_or("mp4");
+            parent.join(format!("{}.__job_tmp_{}.{}", stem, job_id, final_ext))
+        } else {
+            resolved.clone()
+        };
+        let work_norm = normalize_path(work.clone());
         guard.insert(
             job_id.clone(),
             ActiveJobHandle {
                 pid: None,
                 cancelled: Arc::clone(&cancelled),
-                output_path: Some(resolved_str),
+                output_path: Some(work_norm),
             },
         );
-        resolved
+        (resolved, work, in_place)
     };
     let _job_guard = ActiveJobGuard {
         jobs: jobs_arc,
         job_id: job_id.clone(),
     };
 
-    let out_path_str = normalize_path(out_path.clone());
+    let target_path_str = normalize_path(target_path.clone());
+    let work_path_str = normalize_path(work_path.clone());
     let total_secs = probe_duration_secs(&input_path);
 
     if cancelled.load(Ordering::SeqCst) {
         return Ok(QueueJobResult {
             status: "interrupted".to_string(),
-            output_path: out_path_str,
+            output_path: target_path_str,
             entry: None,
             error: None,
         });
@@ -925,7 +952,7 @@ async fn run_ffmpeg_job(
         "-nostats".to_string(),
         "-v".to_string(),
         "error".to_string(),
-        out_path_str.clone(),
+        work_path_str,
     ]);
 
     let mut cmd = Command::new("ffmpeg");
@@ -1024,38 +1051,76 @@ async fn run_ffmpeg_job(
         let was_cancelled = cancelled.load(Ordering::SeqCst);
 
         if was_cancelled {
-            let _ = fs::remove_file(&out_path);
+            let _ = fs::remove_file(&work_path);
             return QueueJobResult {
                 status: "interrupted".to_string(),
-                output_path: out_path_str,
+                output_path: target_path_str,
                 entry: None,
                 error: None,
             };
         }
 
         match status {
-            Ok(exit) if exit.success() => QueueJobResult {
-                status: "completed".to_string(),
-                output_path: out_path_str,
-                entry: build_media_entry(&out_path),
-                error: None,
-            },
-            Ok(exit) => QueueJobResult {
-                status: "failed".to_string(),
-                output_path: out_path_str,
-                entry: None,
-                error: Some(if stderr_text.is_empty() {
-                    format!("FFmpeg exited with code {}", exit.code().unwrap_or(-1))
-                } else {
-                    stderr_text
-                }),
-            },
-            Err(e) => QueueJobResult {
-                status: "failed".to_string(),
-                output_path: out_path_str,
-                entry: None,
-                error: Some(format!("FFmpeg wait error: {}", e)),
-            },
+            Ok(exit) if exit.success() => {
+                if same_as_input {
+                    #[cfg(target_os = "windows")]
+                    if target_path.exists() {
+                        if let Err(err) = fs::remove_file(&target_path) {
+                            let _ = fs::remove_file(&work_path);
+                            return QueueJobResult {
+                                status: "failed".to_string(),
+                                output_path: target_path_str,
+                                entry: None,
+                                error: Some(format!(
+                                    "Failed to remove original file before overwrite: {}",
+                                    err
+                                )),
+                            };
+                        }
+                    }
+                    if let Err(err) = fs::rename(&work_path, &target_path) {
+                        let _ = fs::remove_file(&work_path);
+                        return QueueJobResult {
+                            status: "failed".to_string(),
+                            output_path: target_path_str,
+                            entry: None,
+                            error: Some(format!("Failed to overwrite original file: {}", err)),
+                        };
+                    }
+                }
+                QueueJobResult {
+                    status: "completed".to_string(),
+                    output_path: target_path_str,
+                    entry: build_media_entry(&target_path),
+                    error: None,
+                }
+            }
+            Ok(exit) => {
+                if same_as_input {
+                    let _ = fs::remove_file(&work_path);
+                }
+                QueueJobResult {
+                    status: "failed".to_string(),
+                    output_path: target_path_str,
+                    entry: None,
+                    error: Some(if stderr_text.is_empty() {
+                        format!("FFmpeg exited with code {}", exit.code().unwrap_or(-1))
+                    } else {
+                        stderr_text
+                    }),
+                }
+            }
+            Err(e) => {
+                if same_as_input {
+                    let _ = fs::remove_file(&work_path);
+                }
+                QueueJobResult {
+                    status: "failed".to_string(),
+                    output_path: target_path_str,
+                    entry: None,
+                    error: Some(format!("FFmpeg wait error: {}", e)),
+                }
+            }
         }
     })
     .await

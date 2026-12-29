@@ -63,7 +63,7 @@
     background: var(--bg-input);
     border: 1px solid var(--border-strong);
     color: #fff;
-    transition: border-color 500ms ease-out;
+    transition: border-color 300ms ease-out;
   }
 
   .checkbox-wrap:hover .checkbox-box:not(.checked) {
@@ -86,7 +86,7 @@
   .checkbox-label {
     font-size: 12px;
     color: var(--text-secondary);
-    transition: color 500ms ease-out;
+    transition: color 300ms ease-out;
   }
 
   .checkbox-wrap:hover .checkbox-label {

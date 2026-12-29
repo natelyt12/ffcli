@@ -104,6 +104,32 @@
     </div>
     <div class="setting-row">
       <div class="setting-info">
+        <span class="setting-name">{tr("Theme", "Chủ đề")}</span>
+        <span class="setting-desc">{tr("Switch between Dark and Light mode", "Chuyển đổi giữa giao diện Tối và Sáng")}</span>
+      </div>
+      <div class="control-group">
+        <div class="seg-group">
+          <button
+            type="button"
+            class="seg-btn"
+            class:active={settingsStore.theme === "dark"}
+            onclick={() => settingsStore.setTheme("dark")}
+          >
+            {tr("Dark", "Tối")}
+          </button>
+          <button
+            type="button"
+            class="seg-btn"
+            class:active={settingsStore.theme === "light"}
+            onclick={() => settingsStore.setTheme("light")}
+          >
+            {tr("Light", "Sáng")}
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="setting-row">
+      <div class="setting-info">
         <span class="setting-name">{tr("Language", "Ngôn ngữ")}</span>
         <span class="setting-desc">{tr("Interface display language", "Ngôn ngữ hiển thị của ứng dụng")}</span>
       </div>
@@ -262,7 +288,7 @@
       <div class="setting-info">
         <span class="setting-name">
           {tr("Application Version", "Phiên bản ứng dụng")}
-          <span class="count-tag mono">v0.2.0</span>
+          <span class="count-tag mono">v0.2.1</span>
         </span>
         <span class="setting-desc">
           {#if updaterStore.error}
@@ -467,7 +493,7 @@
     font-size: 12px;
     color: var(--text-muted);
     border-right: 1px solid var(--border);
-    transition: background-color 500ms ease-out, color 500ms ease-out;
+    transition: background-color 300ms ease-out, color 300ms ease-out;
   }
 
   .seg-btn:last-child {
@@ -500,7 +526,7 @@
     justify-content: center;
     color: var(--text-secondary);
     background: var(--bg-surface);
-    transition: background-color 500ms ease-out, color 500ms ease-out;
+    transition: background-color 300ms ease-out, color 300ms ease-out;
   }
 
   .step-btn:hover:not(:disabled) {
@@ -534,7 +560,7 @@
     color: var(--text-secondary);
     background: var(--bg-surface);
     border: 1px solid var(--border);
-    transition: background-color 500ms ease-out, color 500ms ease-out;
+    transition: background-color 300ms ease-out, color 300ms ease-out;
   }
 
   .action-btn:hover:not(:disabled) {
@@ -582,7 +608,7 @@
     color: var(--text-secondary);
     background: var(--bg-surface);
     border: 1px solid var(--border);
-    transition: background-color 500ms ease-out, color 500ms ease-out;
+    transition: background-color 300ms ease-out, color 300ms ease-out;
   }
 
   .mini-btn:hover {

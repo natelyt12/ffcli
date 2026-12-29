@@ -6,7 +6,7 @@
   import Scissors from "phosphor-svelte/lib/Scissors";
   import Checkbox from "$lib/Checkbox.svelte";
   import Popup from "$lib/Popup.svelte";
-  import { tr } from "$lib/stores/settings.svelte.js";
+  import { settingsStore, tr } from "$lib/stores/settings.svelte.js";
 
   let {
     open = false,
@@ -113,8 +113,9 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
+    const isLight = settingsStore.theme === "light";
     // Background
-    ctx.fillStyle = "#111114";
+    ctx.fillStyle = isLight ? "#f4f4f7" : "#111114";
     ctx.fillRect(0, 0, w, h);
 
     const total = duration > 0 ? duration : 1;
@@ -124,7 +125,7 @@
     const playX = PAD_X + (currentTime / total) * innerW;
 
     // Selected region tint
-    ctx.fillStyle = "rgba(59, 130, 246, 0.12)";
+    ctx.fillStyle = isLight ? "rgba(37, 99, 235, 0.12)" : "rgba(59, 130, 246, 0.12)";
     ctx.fillRect(startX, 0, Math.max(0, endX - startX), h);
 
     // Waveform bars (thin)
@@ -138,11 +139,13 @@
         const amp = Math.max(0.04, waveform[i]);
         const barH = amp * (h - 16);
         const inside = x >= startX && x <= endX;
-        ctx.fillStyle = inside ? "#60a5fa" : "#3a3a44";
+        ctx.fillStyle = inside
+          ? (isLight ? "#2563eb" : "#60a5fa")
+          : (isLight ? "#c2c2cc" : "#3a3a44");
         ctx.fillRect(x, midY - barH / 2, barW, barH);
       }
     } else {
-      ctx.strokeStyle = "#2b2b33";
+      ctx.strokeStyle = isLight ? "#d4d4dc" : "#2b2b33";
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(PAD_X, midY);
@@ -154,7 +157,7 @@
     const selW = Math.max(0, endX - startX);
     if (Number(fadeIn) > 0 && selW > 0 && duration > 0) {
       const fiW = Math.min(selW, (Number(fadeIn) / total) * w);
-      ctx.fillStyle = "rgba(17, 17, 20, 0.55)";
+      ctx.fillStyle = isLight ? "rgba(244, 244, 247, 0.65)" : "rgba(17, 17, 20, 0.55)";
       ctx.beginPath();
       ctx.moveTo(startX, 0);
       ctx.lineTo(startX + fiW, 0);
@@ -164,7 +167,7 @@
     }
     if (Number(fadeOut) > 0 && selW > 0 && duration > 0) {
       const foW = Math.min(selW, (Number(fadeOut) / total) * w);
-      ctx.fillStyle = "rgba(17, 17, 20, 0.55)";
+      ctx.fillStyle = isLight ? "rgba(244, 244, 247, 0.65)" : "rgba(17, 17, 20, 0.55)";
       ctx.beginPath();
       ctx.moveTo(endX, 0);
       ctx.lineTo(endX - foW, 0);
@@ -174,14 +177,14 @@
     }
 
     // Start & End handles
-    ctx.fillStyle = "#3b82f6";
+    ctx.fillStyle = isLight ? "#2563eb" : "#3b82f6";
     ctx.fillRect(Math.max(0, startX - 1), 0, 2, h);
     ctx.fillRect(Math.min(w - 2, endX - 1), 0, 2, h);
     ctx.fillRect(Math.max(0, startX - 4), 0, 8, 10);
     ctx.fillRect(Math.min(w - 8, endX - 4), h - 10, 8, 10);
 
     // Playhead
-    ctx.fillStyle = "#f4f4f5";
+    ctx.fillStyle = isLight ? "#18181b" : "#f4f4f5";
     ctx.fillRect(playX, 0, 1.5, h);
   });
 
@@ -474,7 +477,7 @@
   .preview-stage {
     flex: 1;
     min-height: 180px;
-    background: #0b0b0d;
+    background: var(--bg-stage);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -547,7 +550,7 @@
     color: var(--text-secondary);
     background: var(--bg-panel);
     border: 1px solid var(--border);
-    transition: background-color 500ms ease-out, color 500ms ease-out;
+    transition: background-color 300ms ease-out, color 300ms ease-out;
   }
 
   .tool-btn:hover:not(:disabled) {
@@ -572,7 +575,7 @@
     position: relative;
     height: 92px;
     flex-shrink: 0;
-    background: #111114;
+    background: var(--bg-waveform);
     border-bottom: 1px solid var(--border);
   }
 
@@ -590,7 +593,7 @@
     padding: 2px 6px;
     font-size: 10px;
     color: var(--text-muted);
-    background: rgba(22, 22, 26, 0.85);
+    background: var(--bg-wave-badge);
     border: 1px solid var(--border);
   }
 

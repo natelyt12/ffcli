@@ -215,7 +215,7 @@
           ext,
           args,
           presetName,
-          overrideExisting,
+          overrideExisting: outputMode === "same" && overrideExisting,
         });
       }
     }
@@ -368,9 +368,11 @@
           </button>
         </div>
 
-        <div class="override-wrap">
-          <Checkbox bind:checked={overrideExisting} label={tr("Override old file", "Ghi đè file cũ")} />
-        </div>
+        {#if outputMode === "same"}
+          <div class="override-wrap">
+            <Checkbox bind:checked={overrideExisting} label={tr("Override old file", "Ghi đè file cũ")} />
+          </div>
+        {/if}
       </div>
 
       {#if outputMode === "custom"}
@@ -378,12 +380,11 @@
           <input
             class="field-input mono custom-dir-input"
             class:input-invalid={Boolean(outputDirError)}
-            placeholder="/path/to/output (new folders will be created automatically)"
-            title={tr(
-              "Enter an existing or new folder path — missing directories will be created automatically.",
-              "Nhập đường dẫn thư mục có sẵn hoặc mới — thư mục chưa tồn tại sẽ được tự tạo."
-            )}
-            bind:value={customOutputDir}
+            readonly
+            placeholder={tr("Click Browse to choose output folder", "Bấm Chọn để chọn thư mục đầu ra")}
+            title={customOutputDir || tr("Click to choose output folder", "Bấm để chọn thư mục đầu ra")}
+            onclick={pickOutputFolder}
+            value={customOutputDir}
           />
           <button type="button" class="btn browse-btn" onclick={pickOutputFolder}>
             <FolderOpen size={13} />
@@ -489,7 +490,7 @@
     color: var(--text-muted);
     border-right: 1px solid var(--border);
     border-bottom: 2px solid transparent;
-    transition: background-color 500ms ease-out, color 500ms ease-out;
+    transition: background-color 300ms ease-out, color 300ms ease-out;
   }
 
   .mode-tab:hover {
@@ -596,7 +597,7 @@
     background: var(--bg-surface);
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
-    transition: background-color 500ms ease-out, color 500ms ease-out;
+    transition: background-color 300ms ease-out, color 300ms ease-out;
   }
 
   .preset-group-label:hover {
@@ -625,7 +626,7 @@
     border-bottom: 1px solid var(--border);
     border-left: 2px solid transparent;
     flex-shrink: 0;
-    transition: background-color 500ms ease-out, color 500ms ease-out;
+    transition: background-color 300ms ease-out, color 300ms ease-out;
   }
 
   .preset-item:hover {
@@ -705,7 +706,7 @@
     font-size: 11px;
     color: var(--text-muted);
     border-right: 1px solid var(--border);
-    transition: background-color 500ms ease-out, color 500ms ease-out;
+    transition: background-color 300ms ease-out, color 300ms ease-out;
   }
 
   .seg-btn:last-child {
@@ -731,6 +732,8 @@
   .custom-dir-input {
     flex: 1;
     min-width: 0;
+    cursor: pointer;
+    color: var(--text-secondary);
   }
 
   .custom-dir-input.input-invalid {

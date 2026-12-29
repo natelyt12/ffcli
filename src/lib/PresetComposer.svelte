@@ -206,7 +206,7 @@
     color: var(--text-muted);
     border-right: 1px solid var(--border);
     border-bottom: 2px solid transparent;
-    transition: background-color 500ms ease-out, color 500ms ease-out;
+    transition: background-color 300ms ease-out, color 300ms ease-out;
   }
 
   .composer-tab:last-child {
@@ -266,7 +266,7 @@
     color: var(--text-secondary);
     background: var(--bg-surface);
     border: 1px solid var(--border);
-    transition: background-color 500ms ease-out, color 500ms ease-out;
+    transition: background-color 300ms ease-out, color 300ms ease-out;
   }
 
   .copy-prompt-btn:hover {
